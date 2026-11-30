@@ -45,7 +45,7 @@ Alasan memilih monolith: skala traffic kecil sampai menengah, satu penulis, dan 
 | i18n | Middleware locale + prefix URL, `spatie/laravel-translatable` untuk kategori dan proyek | |
 | Media | `spatie/laravel-medialibrary` | Konversi WebP, thumbnail (lihat §4.4) |
 | SEO | `spatie/laravel-sitemap`, `spatie/laravel-feed` | Feed di Fase 2 |
-| Sanitasi HTML | HTMLPurifier (mis. paket `mews/purifier`) | |
+| Sanitasi HTML | `symfony/html-sanitizer` (allow-list HTML5 eksplisit saat simpan) | Sudah tersedia di stack Filament 5; parser HTML5 native PHP 8.5 |
 | Syntax highlight | `phiki/phiki` (PHP murni berbasis TextMate grammar, dual-theme light/dark saat proses simpan) | Terkonfirmasi di spike P0-08 |
 | Testing | Pest, Larastan, Laravel Pint | |
 | CI/CD | GitHub Actions, Lighthouse CI | |
@@ -370,7 +370,7 @@ Halaman artikel di-cache penuh. Angka view dan like **dimuat terpisah** lewat fr
 
 ```mermaid
 flowchart LR
-    E[CKEditor] --> S[Sanitasi HTML<br/>HTMLPurifier]
+    E[CKEditor] --> S[Sanitasi HTML<br/>symfony/html-sanitizer]
     S --> R[(body_html)]
     S --> P[HtmlProcessor]
     P --> P1[Anchor id pada heading]

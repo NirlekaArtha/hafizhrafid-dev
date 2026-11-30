@@ -6,8 +6,8 @@ description: "Apply when handling user input, HTML content, file uploads, authen
 # Security and Privacy Rules
 
 ## Content and HTML
-- HTML from CKEditor is sanitized on save with an explicit allow-list (HTMLPurifier). Store the
-  sanitized result in `body_html`.
+- HTML from CKEditor is sanitized on save with an explicit allow-list (`symfony/html-sanitizer`).
+  Store the sanitized result in `body_html`.
 - Never print unsanitized HTML with `{!! !!}`. The only allowed raw output is the pre-processed
   `body_rendered` of an article.
 - Every sanitizer change needs a test with XSS payloads.
