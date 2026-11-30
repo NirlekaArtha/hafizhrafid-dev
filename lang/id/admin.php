@@ -75,6 +75,14 @@ return [
             'slug_unique' => 'Slug sudah digunakan oleh artikel lain pada bahasa yang sama.',
             'locale_group_unique' => 'Grup terjemahan ini sudah memiliki artikel untuk bahasa tersebut.',
             'published_at_future' => 'Tanggal terbit harus berada di masa mendatang untuk artikel terjadwal.',
+            'image_alt_required' => '{1} Masih ada 1 gambar di isi artikel tanpa teks alternatif (alt). Lengkapi atribut alt sebelum menerbitkan atau menjadwalkan artikel.|[2,*] Masih ada :count gambar di isi artikel tanpa teks alternatif (alt). Lengkapi seluruh atribut alt sebelum menerbitkan atau menjadwalkan artikel.',
+        ],
+        'upload' => [
+            'required' => 'Pilih file gambar yang ingin diunggah.',
+            'invalid_type' => 'Format gambar tidak didukung. Gunakan JPG, PNG, WebP, atau GIF.',
+            'max_size' => 'Ukuran gambar melebihi batas maksimal 5 MB.',
+            'unauthorized' => 'Anda tidak memiliki izin untuk mengunggah gambar artikel.',
+            'failed' => 'Gagal mengunggah gambar artikel.',
         ],
         'columns' => [
             'cover' => 'Sampul',

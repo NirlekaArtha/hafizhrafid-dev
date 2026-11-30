@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'upload_enabled' => true,
 
-    // Wired in F1-16 to the admin-only Media Library (`content_images`) endpoint.
+    // Bound per-resource via CKEditor::uploadUrl() so article uploads carry the target Article context.
     'upload_url' => null,
 
     'editor' => [

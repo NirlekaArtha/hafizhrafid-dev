@@ -389,8 +389,10 @@ test('article form configures CKEditor according to TDD 8.2 constraints', functi
 
     expect($options['licenseKey'] ?? null)->toBe('GPL')
         ->and($options['menuBar']['isVisible'] ?? null)->toBeFalse()
-        ->and($field->getUploadUrl())->toBeNull()
-        ->and($options)->not->toHaveKey('simpleUpload');
+        ->and($field->getUploadUrl())->toBe(route('admin.articles.content-images.store'))
+        ->and($options['simpleUpload']['uploadUrl'] ?? null)->toBe(route('admin.articles.content-images.store'))
+        ->and($options['simpleUpload']['withCredentials'] ?? null)->toBeTrue()
+        ->and($options['simpleUpload']['headers'] ?? [])->toHaveKey('X-CSRF-TOKEN');
 
     // Headings must only allow paragraph and H2..H4 (H1 is reserved for the article title).
     $headingModels = array_column($options['heading']['options'] ?? [], 'model');
@@ -430,7 +432,7 @@ test('article form configures CKEditor according to TDD 8.2 constraints', functi
         expect($toolbarItems)->not->toContain($item);
     }
 
-    expect($toolbarItems)->toContain('heading', 'bold', 'italic', 'code', 'link', 'insertImageViaUrl', 'insertTable', 'blockQuote', 'codeBlock', 'mediaEmbed', 'bulletedList', 'numberedList')
+    expect($toolbarItems)->toContain('heading', 'bold', 'italic', 'code', 'link', 'insertImage', 'insertImageViaUrl', 'insertTable', 'blockQuote', 'codeBlock', 'mediaEmbed', 'bulletedList', 'numberedList')
         ->and($options['image']['toolbar'] ?? [])->toContain('imageTextAlternative')
         ->and($options['image']['toolbar'] ?? [])->not->toContain('resizeImage')
         ->and($options['table']['contentToolbar'] ?? [])->toBe(['tableColumn', 'tableRow', 'mergeTableCells'])
@@ -478,4 +480,95 @@ test('admin panel enables unsaved changes alerts on article create and edit page
 
     expect($createPage->get('savedDataHash'))->toBeString()->not->toBeEmpty()
         ->and($editPage->get('savedDataHash'))->toBeString()->not->toBeEmpty();
+});
+
+test('article form allows saving draft with missing image alt but blocks publishing and scheduling until alt is provided', function (): void {
+    $admin = User::factory()->admin()->create();
+    $this->actingAs($admin);
+
+    // Draft with missing alt is allowed so writing is not interrupted.
+    Livewire::test(CreateArticle::class)
+        ->fillForm([
+            'locale' => Locale::Id->value,
+            'title' => 'Draf Dengan Gambar Tanpa Alt',
+            'slug' => 'draf-dengan-gambar-tanpa-alt',
+            'body_html' => '<p>Teks</p><img src="/storage/1/shot.png">',
+            'status' => ArticleStatus::Draft->value,
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $draft = Article::query()->where('slug', 'draf-dengan-gambar-tanpa-alt')->firstOrFail();
+
+    // Publishing via EditArticle without alt must fail on body_html.
+    Livewire::test(EditArticle::class, ['record' => $draft->getRouteKey()])
+        ->fillForm([
+            'status' => ArticleStatus::Published->value,
+        ])
+        ->call('save')
+        ->assertHasFormErrors(['body_html']);
+
+    // Scheduling via EditArticle without alt must also fail on body_html.
+    Livewire::test(EditArticle::class, ['record' => $draft->getRouteKey()])
+        ->fillForm([
+            'status' => ArticleStatus::Scheduled->value,
+            'published_at' => now()->addDay()->format('Y-m-d H:i:s'),
+        ])
+        ->call('save')
+        ->assertHasFormErrors(['body_html']);
+
+    // Adding non-empty alt allows publishing.
+    Livewire::test(EditArticle::class, ['record' => $draft->getRouteKey()])
+        ->fillForm([
+            'body_html' => '<p>Teks</p><img src="/storage/1/shot.png" alt="Tangkapan layar antarmuka">',
+            'status' => ArticleStatus::Published->value,
+        ])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    $draft->refresh();
+
+    expect($draft->status)->toBe(ArticleStatus::Published)
+        ->and($draft->published_at)->not->toBeNull();
+});
+
+test('creating an article promotes staged editor images to content_images media collection and rewrites body_html', function (): void {
+    Storage::fake('public');
+
+    $admin = User::factory()->admin()->create();
+    $this->actingAs($admin);
+
+    $uploadResponse = $this->post(route('admin.articles.content-images.store'), [
+        'upload' => makeFakePngUpload('staged-diagram.png'),
+    ])->assertCreated();
+
+    $stagedUrl = (string) $uploadResponse->json('url');
+
+    Livewire::test(CreateArticle::class)
+        ->fillForm([
+            'locale' => Locale::Id->value,
+            'title' => 'Artikel Dengan Gambar Staging',
+            'slug' => 'artikel-dengan-gambar-staging',
+            'body_html' => '<p>Lihat diagram:</p><img src="'.$stagedUrl.'" alt="Diagram alur">',
+            'status' => ArticleStatus::Published->value,
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors();
+
+    $article = Article::query()->where('slug', 'artikel-dengan-gambar-staging')->firstOrFail();
+    $media = $article->getFirstMedia('content_images');
+
+    expect($media)->not->toBeNull()
+        ->and($article->body_html)->toContain($media?->getUrl())
+        ->and($article->body_html)->not->toContain('/content-images/tmp/')
+        ->and(Storage::disk('public')->files('content-images/tmp/'.$admin->getKey()))->toBeEmpty();
+
+    // EditArticle binds uploadUrl with the article parameter.
+    $editComponent = Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()]);
+    $editField = $editComponent->instance()->form->getFlatFields()['body_html'] ?? null;
+
+    expect($editField)->toBeInstanceOf(CKEditor::class);
+
+    /** @var CKEditor $editField */
+    expect($editField->getUploadUrl())->toBe(route('admin.articles.content-images.store', ['article' => $article]));
 });

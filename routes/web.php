@@ -1,8 +1,10 @@
 <?php
 
 use App\Domain\Localization\Enums\Locale;
+use App\Http\Controllers\Admin\ArticleContentImageController;
 use App\Http\Controllers\LocaleSwitchController;
 use App\Http\Controllers\RootRedirectController;
+use App\Http\Middleware\NoIndexAdmin;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', RootRedirectController::class)->name('root');
@@ -19,6 +21,10 @@ Route::prefix('{locale}')
         Route::view('/', 'welcome')->name('home');
         Route::view('/privacy', 'privacy')->name('privacy');
     });
+
+Route::post('/admin/articles/content-images/{article?}', ArticleContentImageController::class)
+    ->middleware([NoIndexAdmin::class, 'auth', 'throttle:60,1'])
+    ->name('admin.articles.content-images.store');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
