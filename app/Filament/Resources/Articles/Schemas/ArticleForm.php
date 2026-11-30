@@ -7,6 +7,7 @@ namespace App\Filament\Resources\Articles\Schemas;
 use App\Domain\Blog\Enums\ArticleStatus;
 use App\Domain\Blog\Models\Article;
 use App\Domain\Blog\Models\Category;
+use App\Domain\Blog\Services\ImageAltValidator;
 use App\Domain\Localization\Enums\Locale;
 use Closure;
 use Filament\Forms\Components\DateTimePicker;
@@ -114,9 +115,33 @@ class ArticleForm
                                     ->label(__('admin.articles.fields.body_html'))
                                     ->helperText(__('admin.articles.fields.body_html_helper'))
                                     ->placeholder(__('admin.articles.fields.body_html_placeholder'))
+                                    ->uploadUrl(static fn (?Article $record): string => route(
+                                        'admin.articles.content-images.store',
+                                        $record !== null ? ['article' => $record] : [],
+                                    ))
                                     ->minHeight('24rem')
                                     ->columnSpanFull()
-                                    ->nullable(),
+                                    ->nullable()
+                                    ->rule(static function (Get $get): Closure {
+                                        return static function (string $attribute, mixed $value, Closure $fail) use ($get): void {
+                                            $status = self::resolveStatusValue($get('status'));
+
+                                            if ($status !== ArticleStatus::Published->value && $status !== ArticleStatus::Scheduled->value) {
+                                                return;
+                                            }
+
+                                            $html = is_string($value) ? $value : null;
+                                            $missingAltCount = app(ImageAltValidator::class)->countMissingAlt($html);
+
+                                            if ($missingAltCount > 0) {
+                                                $fail(trans_choice(
+                                                    'admin.articles.validation.image_alt_required',
+                                                    $missingAltCount,
+                                                    ['count' => $missingAltCount],
+                                                ));
+                                            }
+                                        };
+                                    }),
                             ]),
                         Section::make(__('admin.articles.sections.seo'))
                             ->collapsed()

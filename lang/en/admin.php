@@ -75,6 +75,14 @@ return [
             'slug_unique' => 'Slug is already used by another article in the same language.',
             'locale_group_unique' => 'This translation group already has an article for the selected language.',
             'published_at_future' => 'Publish date must be in the future for scheduled articles.',
+            'image_alt_required' => '{1} There is 1 image in the article body without alternative text (alt). Add alt text before publishing or scheduling the article.|[2,*] There are :count images in the article body without alternative text (alt). Add alt text to every image before publishing or scheduling the article.',
+        ],
+        'upload' => [
+            'required' => 'Please select an image file to upload.',
+            'invalid_type' => 'Unsupported image format. Use JPG, PNG, WebP, or GIF.',
+            'max_size' => 'Image size exceeds the 5 MB limit.',
+            'unauthorized' => 'You are not authorized to upload article images.',
+            'failed' => 'Failed to upload the article image.',
         ],
         'columns' => [
             'cover' => 'Cover',
