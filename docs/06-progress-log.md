@@ -7,7 +7,7 @@ jadi file ini adalah ingatan bersama. Perbarui di akhir setiap tugas.
 
 | | |
 |---|---|
-| **Fase aktif** | Fase 1 (MVP): Sub-fase 1B selesai (`F1-18` halaman pengaturan profil di admin selesai), berikutnya masuk sub-fase 1C dengan `F1-20` (Sanitasi HTML allow-list saat simpan + test XSS). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
+| **Fase aktif** | Fase 1 (MVP): Sub-fase 1C berjalan (`F1-20` sanitasi HTML allow-list + test XSS selesai), berikutnya `F1-21` (`HtmlProcessor`: anchor heading, TOC, atribut gambar, `rel` link). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
 | **Rilis terakhir** | (belum ada) |
 | **Terakhir diperbarui** | 2026-11-30 |
 
@@ -27,6 +27,7 @@ jadi file ini adalah ingatan bersama. Perbarui di akhir setiap tugas.
 | 2026-11-23 | Domain `hafizhrafid.dev` sudah dibeli; pembelian VPS dan setup Cloudflare (`P0-09`) ditunda hingga menjelang `F1-55`; seluruh development Fase 1 berjalan lokal | docs/04 §3 |
 | 2026-11-24 | Layanan terjemahan menggunakan Gemini API (`gemini-3.5-flash-lite`) sebagai penyedia utama dan DeepL API Free sebagai backup; batas biaya ≤ Rp 20.000/bulan | docs/02 §14 (spike P0-07) |
 | 2026-11-24 | Syntax highlighting sisi server menggunakan `phiki/phiki` (PHP murni, TextMate grammar, dual-theme `github-light`/`github-dark`) tanpa Node.js di container runtime | docs/02 §2 & §14 (spike P0-08) |
+| 2026-11-30 | Sanitasi HTML artikel saat simpan menggunakan `symfony/html-sanitizer` (allow-list HTML5 eksplisit) alih-alih `mews/purifier` karena sudah ada di stack Filament 5 dan mendukung HTML5 native CKEditor 5 | docs/02 §2 & §8.3 (`F1-20`) |
 
 ## Status spike teknis
 
@@ -48,6 +49,13 @@ Format entri (terbaru di atas):
 - Perlu ditinjau manual:
 - Tindak lanjut:
 ```
+
+### 2026-11-30 · F1-20 · Sanitasi HTML (allow-list) saat simpan dan test XSS
+- Yang berubah: Menambahkan `symfony/html-sanitizer` (`^8.0`) sebagai dependensi langsung di `composer.json`. Membuat `App\Domain\Blog\Services\ArticleHtmlSanitizer` dengan konfigurasi allow-list HTML5 ketat (`defaultAction(Drop)`, `maxInputLength` 500 KB, skema link `http`/`https`/`mailto` + relatif, skema media `http`/`https` + relatif tanpa `data:`, `blockElement('h1')`, serta `dropElement` eksplisit untuk tag berbahaya seperti `script`, `style`, `iframe`, `svg`, `math`, `object`, `embed`, `form`, `template`), disertai tiga attribute sanitizer khusus (`AllowedClassAttributeSanitizer` untuk `code[class=language-*]` & `figure[class]` CKEditor, `OembedUrlAttributeSanitizer` khusus `https://` YouTube/Vimeo, dan `SafeLinkAttributeSanitizer` untuk `a[target=_blank]` & token `rel` aman). Menghubungkan sanitasi otomatis saat simpan melalui `App\Domain\Blog\Observers\ArticleObserver` (`#[ObservedBy]` pada `Article`) ketika `body_html` berubah. Memperbarui `docs/02-technical-design.md` (§2 & §8.3) serta `.agents/rules/security-privacy.md`, dan menambahkan `tests/Unit/Domain/Blog/ArticleHtmlSanitizerTest.php` serta `tests/Feature/Domain/Blog/ArticleHtmlSanitizationTest.php` (plus penyesuaian assertion normalisasi HTML5 pada `ArticleContentImageUploadTest`).
+- Alasan / keputusan penting: Memilih `symfony/html-sanitizer` (MIT, sudah terpasang bersama Filament 5) alih-alih `mews/purifier` (`HTMLPurifier` HTML 4.01) agar tag HTML5 CKEditor 5 (`<figure>`, `<figcaption>`, `<oembed>`) ditangani native tanpa definisi kustom maupun direktori cache serializer, dengan batas input dinaikkan ke 500 KB agar artikel teknis panjang tidak terpotong. Sanitasi dipasang di `ArticleObserver::saving()` agar setiap jalur penulisan (`CreateArticle`, `EditArticle`, `PublishArticle`, `TranslateArticleJob`, maupun Eloquent langsung) selalu terlindungi.
+- Verifikasi: lint ✔ (`pint`, passed) · analyse ✔ (`phpstan`, 0 error) · test ✔ (257 passed / 2517 assertions via `DB_CONNECTION=sqlite DB_DATABASE=:memory:`) · build — (tidak ada perubahan aset JS/CSS Vite)
+- Perlu ditinjau manual: Jalankan ulang `docker compose exec -T app composer test` di container PostgreSQL sebelum merge.
+- Tindak lanjut: `F1-21` (`HtmlProcessor`: anchor heading, daftar isi/TOC, atribut gambar, dan `rel="noopener"` link eksternal).
 
 ### 2026-11-30 · F1-18 · Halaman pengaturan profil di admin
 - Yang berubah: Menambahkan enum `App\Domain\Portfolio\Enums\TimelineItemType` (`education`, `experience`, `achievement`), `App\Domain\Portfolio\Services\ProfileSettingsNormalizer` (normalisasi tunggal kontrak JSON TDD §4.3), `App\Domain\Portfolio\Services\ProfileSettingsRepository` (pembacaan batch satu query `whereIn` + cache `Cache::rememberForever` untuk seluruh 7 kunci pengaturan profil), dan Action `App\Domain\Portfolio\Actions\SaveProfileSettings` (normalisasi payload termasuk urutan list Repeater dan prefix `mailto:`, simpan transaksional via `Setting::setValue()`, pembersihan file CV PDF lama di disk `local` saat diganti/dihapus dengan guard path traversal, serta invalidasi cache). Menambahkan halaman Filament `App\Filament\Pages\ProfileSettings` (`/admin/profile-settings`, khusus peran `admin` dengan `HasUnsavedDataChangesAlert` & `InteractsWithFormActions`) dan `App\Filament\Pages\Schemas\ProfileSettingsForm` (toggle `open_to_work`, tab dua bahasa `ID`/`EN` untuk `hero_subtitle` & `about`, Repeater terurut untuk `skills` dan `timeline`, tautan sosial `github`/`linkedin` terbatas skema `http`/`https` & `email`, serta unggah CV PDF `id`/`en` ke disk `local` direktori `cv` maks. 5 MB). Melengkapi terjemahan `lang/{id,en}/admin.php` secara simetris dan menambahkan `tests/Feature/Admin/ProfileSettingsPageTest.php`.
@@ -191,5 +199,5 @@ Format entri (terbaru di atas):
 
 ## Berikutnya
 
-1. Masuk sub-fase 1C dengan `F1-20` (Sanitasi HTML allow-list saat simpan, disertai test XSS).
+1. Lanjutkan sub-fase 1C dengan `F1-21` (`HtmlProcessor`: anchor heading, daftar isi/TOC, atribut gambar, `rel` link).
 2. Pastikan aktivasi UI GitHub `P0-10` (Dependabot alerts, secret scanning, proteksi branch `main`) sudah dicek manual.

@@ -152,11 +152,15 @@ test('attaching staged content images ignores external urls, path traversal, and
         'author_id' => $adminA->id,
         'body_html' => $originalHtml,
     ]);
+    $savedHtml = $article->body_html;
 
     app(AttachStagedContentImages::class)->execute($article, $adminA);
     $article->refresh();
 
     expect($article->getMedia('content_images'))->toHaveCount(0)
-        ->and($article->body_html)->toBe($originalHtml)
+        ->and($article->body_html)->toBe($savedHtml)
+        ->and($article->body_html)->toContain('https://cdn.example.com/chart.png')
+        ->and($article->body_html)->toContain($otherStagedUrl)
+        ->and($article->body_html)->toContain('/storage/content-images/tmp/'.$adminA->getKey().'/../secret.png')
         ->and(Storage::disk('public')->files(UploadArticleContentImage::stagingDirectoryForUser($adminB)))->toHaveCount(1);
 });
