@@ -7,9 +7,9 @@ jadi file ini adalah ingatan bersama. Perbarui di akhir setiap tugas.
 
 | | |
 |---|---|
-| **Fase aktif** | Fase 1 (MVP): `F1-16` selesai (Upload gambar CKEditor ke Media Library `content_images` + validasi wajib `alt` di `PublishArticle`), berikutnya `F1-17` (Filament Resource: Proyek). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
+| **Fase aktif** | Fase 1 (MVP): `F1-17` selesai (Filament Resource: Proyek dengan studi kasus dua bahasa, relasi kategori & artikel, media `thumbnail` & `gallery`), berikutnya `F1-18` (Halaman pengaturan profil di admin). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
 | **Rilis terakhir** | (belum ada) |
-| **Terakhir diperbarui** | 2026-11-28 |
+| **Terakhir diperbarui** | 2026-11-30 |
 
 ## Keputusan yang sudah ditetapkan
 
@@ -48,6 +48,13 @@ Format entri (terbaru di atas):
 - Perlu ditinjau manual:
 - Tindak lanjut:
 ```
+
+### 2026-11-30 · F1-17 · Filament Resource: Proyek
+- Yang berubah: Memperbarui `App\Domain\Portfolio\Models\Project` agar mengimplementasikan `HasMedia` + `InteractsWithMedia` dengan collection `thumbnail` (`singleFile`, disk `public`, MIME `jpeg`/`png`/`webp`, konversi `webp` 1200×675 & `thumb` 400×225) dan `gallery` (multiple, disk `public`, MIME `jpeg`/`png`/`webp`, konversi `gallery_webp` `Fit::Max` 1600×1200), serta mengikat `App\Policies\ProjectPolicy` (khusus peran `admin` untuk seluruh aksi CRUD dan `reorder`) via `#[UsePolicy]`. Menambahkan `App\Filament\Resources\Projects\ProjectResource` beserta `Schemas\ProjectForm` (tab dua bahasa `ID`/`EN` untuk seluruh field studi kasus: `title`, auto-`slug` unik per locale, `summary`, `role`, `problem`, `solution`, `technical_decisions`, `result`; section media `thumbnail` & `gallery` `multiple()->reorderable()`; publikasi `published_at`, `is_featured`, `sort_order`; `TagsInput` `tech_stack` & tautan `demo_url`/`repo_url` terbatas skema `http`/`https`; relasi `categories` dan `articles` dengan workaround `distinct(false)->groupBy(...)` untuk kolom JSON PostgreSQL serta label `[LOCALE] Judul`), `Tables\ProjectsTable` (urutan default `sort_order`, `reorderable('sort_order')`, thumbnail, judul/slug mengikuti locale aktif dengan pencarian ID & EN via `whereLike`, badge kategori, ikon `is_featured`, `published_at`, jumlah artikel terkait, filter `is_featured`/`published`/`categories`), serta halaman `ListProjects`, `CreateProject`, dan `EditProject`. Melengkapi terjemahan `lang/{id,en}/admin.php` secara simetris dan menambahkan `tests/Feature/Admin/ProjectResourceTest.php`.
+- Alasan / keputusan penting: Memakai `Textarea` teks polos (bukan CKEditor) untuk field studi kasus agar selaras dengan TDD §8.1 (CKEditor khusus artikel) dan struktur `SampleContentSeeder` tanpa menambah permukaan sanitasi HTML. Konversi `gallery_webp` dipisah dari `webp` milik `thumbnail` dengan `Fit::Max` 1600×1200 agar tangkapan layar galeri dengan rasio bervariasi tidak terpotong.
+- Verifikasi: lint ✔ (`pint`, passed) · analyse ✔ (`phpstan`, 0 error) · test ✔ (223 passed / 2143 assertions di container `app` PostgreSQL) · build — (tidak ada perubahan aset JS/CSS Vite)
+- Perlu ditinjau manual: Uji klik-through create/edit proyek di `/admin/projects` (tab ID/EN, upload & ganti `thumbnail`, upload & reorder `gallery`, relasi kategori & artikel terkait, drag-and-drop `sort_order`).
+- Tindak lanjut: `F1-18` (Halaman pengaturan profil di admin: `profile.about`, `profile.hero_subtitle`, `profile.skills`, `profile.timeline`, `social.links`, CV ID/EN, `profile.open_to_work`).
 
 ### 2026-11-28 · F1-16 · Upload gambar CKEditor ke Media Library (`content_images`) dan validasi wajib `alt` pada `PublishArticle`
 - Yang berubah: Menambahkan endpoint admin-only `POST /admin/articles/content-images/{article?}` (`admin.articles.content-images.store`) di `routes/web.php` dengan middleware `[NoIndexAdmin::class, 'auth', 'throttle:60,1']`, `App\Http\Requests\Admin\UploadArticleContentImageRequest` (otorisasi peran `admin` + `ArticlePolicy`, MIME `jpeg`/`png`/`webp`/`gif`, maks. 5 MB, tolak SVG, format galat JSON `{"error":{"message":...}}` sesuai `SimpleUploadAdapter` CKEditor), `App\Http\Controllers\Admin\ArticleContentImageController`, serta Action `App\Domain\Blog\Actions\UploadArticleContentImage` (nama file diregenerasi UUID; simpan langsung ke Media Library collection `content_images` saat edit artikel, atau staging sementara di `content-images/tmp/{adminId}` saat create) dan `App\Domain\Blog\Actions\AttachStagedContentImages` (memindahkan gambar staging yang dirujuk di `body_html` ke `content_images` milik artikel baru dan menulis ulang `src` pada `CreateArticle::afterCreate()`). Menambahkan `App\Domain\Blog\Services\ImageAltValidator` (DOM parser berbasis `DOMDocument` UTF-8 safe yang menolak `alt` hilang/kosong/whitespace/NBSP serta mengabaikan `&lt;img&gt;` di dalam `<code>`) dan Action `App\Domain\Blog\Actions\PublishArticle` (menegakkan wajib `alt` dan aturan jadwal `published_at` saat status `published`/`scheduled`). Menghubungkan `uploadUrl` dinamis serta aturan validasi `alt` pada `CKEditor::make('body_html')` di `ArticleForm`, mendelegasikan transisi `published`/`scheduled` di `CreateArticle` dan `EditArticle` ke `PublishArticle`, melengkapi terjemahan `lang/{id,en}/admin.php`, serta menambahkan `ImageAltValidatorTest`, `PublishArticleActionTest`, `ArticleContentImageUploadTest`, dan pembaruan `ArticleResourceTest`.
@@ -177,5 +184,5 @@ Format entri (terbaru di atas):
 
 ## Berikutnya
 
-1. Lanjutkan sub-fase 1B dengan `F1-17` (Filament Resource: Proyek — field studi kasus termasuk `technical_decisions`, teknologi, relasi kategori & artikel terkait, media `thumbnail` & `gallery`, tautan).
+1. Lanjutkan sub-fase 1B dengan `F1-18` (Halaman pengaturan profil di admin: `profile.about`, `profile.hero_subtitle`, `profile.skills`, `profile.timeline` via Repeater, `social.links`, CV ID/EN, `profile.open_to_work`).
 2. Pastikan aktivasi UI GitHub `P0-10` (Dependabot alerts, secret scanning, proteksi branch `main`) sudah dicek manual.

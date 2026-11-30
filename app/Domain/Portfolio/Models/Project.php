@@ -6,15 +6,21 @@ namespace App\Domain\Portfolio\Models;
 
 use App\Domain\Blog\Models\Article;
 use App\Domain\Blog\Models\Category;
+use App\Policies\ProjectPolicy;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Carbon;
+use Spatie\Image\Enums\Fit;
+use Spatie\MediaLibrary\HasMedia;
+use Spatie\MediaLibrary\InteractsWithMedia;
+use Spatie\MediaLibrary\MediaCollections\Models\Media;
 use Spatie\Translatable\HasTranslations;
 
 /**
@@ -53,10 +59,14 @@ use Spatie\Translatable\HasTranslations;
     'published_at',
 ])]
 #[UseFactory(ProjectFactory::class)]
-class Project extends Model
+#[UsePolicy(ProjectPolicy::class)]
+class Project extends Model implements HasMedia
 {
     /** @use HasFactory<ProjectFactory> */
-    use HasFactory, HasTranslations;
+    use HasFactory;
+
+    use HasTranslations;
+    use InteractsWithMedia;
 
     /**
      * @var array<int, string>
@@ -136,5 +146,35 @@ class Project extends Model
     protected function ordered(Builder $query): void
     {
         $query->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function registerMediaCollections(): void
+    {
+        $this->addMediaCollection('thumbnail')
+            ->useDisk('public')
+            ->singleFile()
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+
+        $this->addMediaCollection('gallery')
+            ->useDisk('public')
+            ->acceptsMimeTypes(['image/jpeg', 'image/png', 'image/webp']);
+    }
+
+    public function registerMediaConversions(?Media $media = null): void
+    {
+        $this->addMediaConversion('webp')
+            ->performOnCollections('thumbnail')
+            ->fit(Fit::Crop, 1200, 675)
+            ->format('webp');
+
+        $this->addMediaConversion('thumb')
+            ->performOnCollections('thumbnail')
+            ->fit(Fit::Crop, 400, 225)
+            ->format('webp');
+
+        $this->addMediaConversion('gallery_webp')
+            ->performOnCollections('gallery')
+            ->fit(Fit::Max, 1600, 1200)
+            ->format('webp');
     }
 }
