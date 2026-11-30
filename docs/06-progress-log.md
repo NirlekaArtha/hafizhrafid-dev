@@ -7,7 +7,7 @@ jadi file ini adalah ingatan bersama. Perbarui di akhir setiap tugas.
 
 | | |
 |---|---|
-| **Fase aktif** | Fase 1 (MVP): `F1-17` selesai (Filament Resource: Proyek dengan studi kasus dua bahasa, relasi kategori & artikel, media `thumbnail` & `gallery`), berikutnya `F1-18` (Halaman pengaturan profil di admin). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
+| **Fase aktif** | Fase 1 (MVP): Sub-fase 1B selesai (`F1-18` halaman pengaturan profil di admin selesai), berikutnya masuk sub-fase 1C dengan `F1-20` (Sanitasi HTML allow-list saat simpan + test XSS). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
 | **Rilis terakhir** | (belum ada) |
 | **Terakhir diperbarui** | 2026-11-30 |
 
@@ -48,6 +48,13 @@ Format entri (terbaru di atas):
 - Perlu ditinjau manual:
 - Tindak lanjut:
 ```
+
+### 2026-11-30 · F1-18 · Halaman pengaturan profil di admin
+- Yang berubah: Menambahkan enum `App\Domain\Portfolio\Enums\TimelineItemType` (`education`, `experience`, `achievement`), `App\Domain\Portfolio\Services\ProfileSettingsNormalizer` (normalisasi tunggal kontrak JSON TDD §4.3), `App\Domain\Portfolio\Services\ProfileSettingsRepository` (pembacaan batch satu query `whereIn` + cache `Cache::rememberForever` untuk seluruh 7 kunci pengaturan profil), dan Action `App\Domain\Portfolio\Actions\SaveProfileSettings` (normalisasi payload termasuk urutan list Repeater dan prefix `mailto:`, simpan transaksional via `Setting::setValue()`, pembersihan file CV PDF lama di disk `local` saat diganti/dihapus dengan guard path traversal, serta invalidasi cache). Menambahkan halaman Filament `App\Filament\Pages\ProfileSettings` (`/admin/profile-settings`, khusus peran `admin` dengan `HasUnsavedDataChangesAlert` & `InteractsWithFormActions`) dan `App\Filament\Pages\Schemas\ProfileSettingsForm` (toggle `open_to_work`, tab dua bahasa `ID`/`EN` untuk `hero_subtitle` & `about`, Repeater terurut untuk `skills` dan `timeline`, tautan sosial `github`/`linkedin` terbatas skema `http`/`https` & `email`, serta unggah CV PDF `id`/`en` ke disk `local` direktori `cv` maks. 5 MB). Melengkapi terjemahan `lang/{id,en}/admin.php` secara simetris dan menambahkan `tests/Feature/Admin/ProfileSettingsPageTest.php`.
+- Alasan / keputusan penting: Memilih `FileUpload` ke disk `local` (`cv/`) dengan penyimpanan path di `cv.paths` alih-alih Media Library agar langsung selaras dengan kontrak TDD §4.3, `SettingSeeder` (`F1-11`), dan endpoint `/cv/{locale}` (`F1-45`) tanpa menambah model/migrasi baru (tabel `media` memakai `morphs('model')` integer sedangkan PK `settings` bertipe string). `ProfileSettingsRepository` membundel pembacaan seluruh kunci ke satu query ter-cache (menutup catatan performa dari `F1-10`) agar siap dipakai halaman publik `F1-40`/`F1-41`.
+- Verifikasi: lint ✔ (`pint`, passed) · analyse ✔ (`phpstan`, 0 error) · test ✔ (232 passed / 2371 assertions via `DB_CONNECTION=sqlite DB_DATABASE=:memory:`) · build — (tidak ada perubahan aset JS/CSS Vite)
+- Perlu ditinjau manual: Uji klik-through `/admin/profile-settings` (edit tab ID/EN, tambah/urutkan ulang Repeater `skills` & `timeline`, unggah/ganti/hapus CV PDF ID & EN), serta jalankan ulang `docker compose exec -T app composer test` di container PostgreSQL sebelum merge.
+- Tindak lanjut: Masuk sub-fase 1C dengan `F1-20` (Sanitasi HTML allow-list saat simpan, disertai test XSS).
 
 ### 2026-11-30 · F1-17 · Filament Resource: Proyek
 - Yang berubah: Memperbarui `App\Domain\Portfolio\Models\Project` agar mengimplementasikan `HasMedia` + `InteractsWithMedia` dengan collection `thumbnail` (`singleFile`, disk `public`, MIME `jpeg`/`png`/`webp`, konversi `webp` 1200×675 & `thumb` 400×225) dan `gallery` (multiple, disk `public`, MIME `jpeg`/`png`/`webp`, konversi `gallery_webp` `Fit::Max` 1600×1200), serta mengikat `App\Policies\ProjectPolicy` (khusus peran `admin` untuk seluruh aksi CRUD dan `reorder`) via `#[UsePolicy]`. Menambahkan `App\Filament\Resources\Projects\ProjectResource` beserta `Schemas\ProjectForm` (tab dua bahasa `ID`/`EN` untuk seluruh field studi kasus: `title`, auto-`slug` unik per locale, `summary`, `role`, `problem`, `solution`, `technical_decisions`, `result`; section media `thumbnail` & `gallery` `multiple()->reorderable()`; publikasi `published_at`, `is_featured`, `sort_order`; `TagsInput` `tech_stack` & tautan `demo_url`/`repo_url` terbatas skema `http`/`https`; relasi `categories` dan `articles` dengan workaround `distinct(false)->groupBy(...)` untuk kolom JSON PostgreSQL serta label `[LOCALE] Judul`), `Tables\ProjectsTable` (urutan default `sort_order`, `reorderable('sort_order')`, thumbnail, judul/slug mengikuti locale aktif dengan pencarian ID & EN via `whereLike`, badge kategori, ikon `is_featured`, `published_at`, jumlah artikel terkait, filter `is_featured`/`published`/`categories`), serta halaman `ListProjects`, `CreateProject`, dan `EditProject`. Melengkapi terjemahan `lang/{id,en}/admin.php` secara simetris dan menambahkan `tests/Feature/Admin/ProjectResourceTest.php`.
@@ -184,5 +191,5 @@ Format entri (terbaru di atas):
 
 ## Berikutnya
 
-1. Lanjutkan sub-fase 1B dengan `F1-18` (Halaman pengaturan profil di admin: `profile.about`, `profile.hero_subtitle`, `profile.skills`, `profile.timeline` via Repeater, `social.links`, CV ID/EN, `profile.open_to_work`).
+1. Masuk sub-fase 1C dengan `F1-20` (Sanitasi HTML allow-list saat simpan, disertai test XSS).
 2. Pastikan aktivasi UI GitHub `P0-10` (Dependabot alerts, secret scanning, proteksi branch `main`) sudah dicek manual.
