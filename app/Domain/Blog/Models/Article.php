@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Domain\Blog\Models;
 
 use App\Domain\Blog\Enums\ArticleStatus;
+use App\Domain\Blog\Observers\ArticleObserver;
 use App\Domain\Localization\Enums\Locale;
 use App\Domain\Portfolio\Models\Project;
 use App\Models\User;
 use App\Policies\ArticlePolicy;
 use Database\Factories\ArticleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Attributes\UsePolicy;
@@ -69,6 +71,7 @@ use Spatie\MediaLibrary\MediaCollections\Models\Media;
     'translated_from_id',
     'author_id',
 ])]
+#[ObservedBy(ArticleObserver::class)]
 #[UseFactory(ArticleFactory::class)]
 #[UsePolicy(ArticlePolicy::class)]
 class Article extends Model implements HasMedia
