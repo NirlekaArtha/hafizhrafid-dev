@@ -168,3 +168,59 @@ test('processing is idempotent when run repeatedly on already processed html', f
     expect($secondPass->html)->toBe($firstPass->html)
         ->and($secondPass->toc)->toBe($firstPass->toc);
 });
+
+test('wraps and highlights code blocks using the language class', function (): void {
+    $processor = new HtmlProcessor(internalHost: 'hafizhrafid.dev');
+
+    $html = $processor->process('<h2>Kode</h2><pre><code class="language-php">echo "hi";</code></pre>')->html;
+
+    expect($html)
+        ->toContain('<div class="code-block" data-language="php">')
+        ->toContain('code-block__language">php</span>')
+        ->toContain('class="phiki')
+        ->toContain('tabindex="0"')
+        ->toContain('--phiki-dark-color')
+        ->toContain('id="kode"');
+});
+
+test('keeps plaintext header label for plaintext code blocks', function (): void {
+    $processor = new HtmlProcessor(internalHost: 'hafizhrafid.dev');
+
+    $html = $processor->process('<pre><code class="language-plaintext">hello world</code></pre>')->html;
+
+    expect($html)
+        ->toContain('<div class="code-block" data-language="plaintext">')
+        ->toContain('code-block__language">plaintext</span>')
+        ->toContain('tabindex="0"')
+        ->toContain('hello world');
+});
+
+test('escapes html payloads in code blocks for unknown and known languages', function (?string $class): void {
+    $processor = new HtmlProcessor(internalHost: 'hafizhrafid.dev');
+    $attribute = $class === null ? '' : ' class="'.$class.'"';
+
+    $html = $processor->process('<pre><code'.$attribute.'>&lt;script&gt;alert(1)&lt;/script&gt;</code></pre>')->html;
+
+    expect($html)
+        ->toContain('<div class="code-block"')
+        ->toContain('tabindex="0"')
+        ->not->toContain('<script>');
+})->with([
+    'no class' => [null],
+    'unknown language' => ['language-nope'],
+    'known html' => ['language-html'],
+    'known php' => ['language-php'],
+]);
+
+test('highlights every code block independently', function (): void {
+    $processor = new HtmlProcessor(internalHost: 'hafizhrafid.dev');
+
+    $html = $processor->process(
+        '<pre><code class="language-js">let a = 1;</code></pre><p>x</p><pre><code class="language-bash">ls -la</code></pre>',
+    )->html;
+
+    expect(substr_count($html, 'class="code-block"'))->toBe(2)
+        ->and($html)->toContain('data-language="js"')
+        ->toContain('data-language="bash"')
+        ->toContain('<p>x</p>');
+});
