@@ -7,7 +7,7 @@ jadi file ini adalah ingatan bersama. Perbarui di akhir setiap tugas.
 
 | | |
 |---|---|
-| **Fase aktif** | Fase 1 (MVP): Sub-fase 1C berjalan (`F1-23` estimasi waktu baca & penyimpanan `body_rendered` + `toc` selesai), berikutnya `F1-24` (revisi artikel otomatis, maks. 20). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
+| **Fase aktif** | Fase 1 (MVP): Sub-fase 1C selesai (`F1-24` revisi artikel otomatis maks. 20 selesai), berikutnya masuk Sub-fase 1D (`F1-30` `TranslatorInterface` & implementasi penyedia terjemahan). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
 | **Rilis terakhir** | (belum ada) |
 | **Terakhir diperbarui** | 2026-12-03 |
 
@@ -49,6 +49,13 @@ Format entri (terbaru di atas):
 - Perlu ditinjau manual:
 - Tindak lanjut:
 ```
+
+### 2026-12-03 · F1-24 · Revisi artikel otomatis (batas 20 terakhir)
+- Yang berubah: Menambahkan Action `App\Domain\Blog\Actions\RecordArticleRevision` (`MAX_REVISIONS = 20`) untuk menyimpan snapshot `title` dan `body_html` hasil sanitasi (dengan fallback `''` bila `body_html` bernilai `null`), memangkas revisi tertua di luar 20 terbaru berdasarkan `created_at DESC, id DESC`, serta menyediakan `syncLatest()` untuk memperbarui revisi terbaru di tempat. Memperbarui `App\Domain\Blog\Observers\ArticleObserver` agar menyuntikkan `RecordArticleRevision`, mencatat revisi pada event `created` serta event `updated` khusus ketika `title` atau `body_html` berubah, dan menyediakan guard `ArticleObserver::withoutRecordingRevisions()`. Memperbarui `App\Domain\Blog\Actions\AttachStagedContentImages` agar saat menulis ulang URL gambar staging ke URL final `content_images`, penyimpanan ulang tidak menambah revisi ganda (tetap menjalankan pipeline `saving`), menyinkronkan revisi terbaru via `syncLatest()`, serta menghapus file staging di `DB::afterCommit()`. Menambahkan `tests/Feature/Domain/Blog/ArticleRevisionTest.php` dan memperbarui `tests/Feature/Domain/Blog/ArticleContentPipelineTest.php` serta `tests/Feature/Domain/PhaseOneSchemaAndModelsTest.php`.
+- Alasan / keputusan penting: Menggunakan event `created` dan `updated` (bukan `saved` dengan `wasRecentlyCreated`) karena `wasRecentlyCreated` pada Eloquent tetap bernilai `true` pada pemanggilan `update()` berikutnya di instance model yang sama (misalnya pada `CreateArticle` yang diikuti `PublishArticle`). Pembatasan pemicu hanya pada perubahan `title`/`body_html` mencegah perubahan metadata/status memenuhi kuota 20 revisi dengan konten identik. Pemangkasan memakai `limit(21)->pluck('id')` + `whereNotIn` agar portabel lintas PostgreSQL & SQLite serta menghindari query `DELETE` saat revisi ≤ 20.
+- Verifikasi: lint ✔ (`vendor/bin/pint --dirty --format agent`) · analyse ✔ (`composer analyse` / `phpstan`, 0 error) · test ✔ (309 passed / 2695 assertions via `DB_CONNECTION=sqlite DB_DATABASE=:memory: vendor/bin/pest` setelah `config:clear` & `view:clear`) · build — (tidak ada perubahan aset frontend)
+- Perlu ditinjau manual: Jalankan ulang `docker compose exec -T app composer test` di container PostgreSQL sebelum merge.
+- Tindak lanjut: Masuk Sub-fase 1D dengan `F1-30` (`TranslatorInterface` dan implementasi penyedia terjemahan terpilih hasil spike `P0-07`).
 
 ### 2026-12-03 · F1-23 · Estimasi waktu baca (`reading_time_min`) dan penyimpanan `body_rendered` + `toc`
 - Yang berubah: Menambahkan service `App\Domain\Blog\Services\ReadingTimeCalculator` (estimasi waktu baca pada 200 kata/menit dengan pembulatan ke atas, penghapusan blok `<script>`/`<style>`, pemisahan batas tag HTML, decode entitas HTML5, perhitungan kata Unicode ID/EN beserta kata ber-tanda hubung/apostrof, dan hasil `0` untuk konten kosong). Memperbarui `App\Domain\Blog\Observers\ArticleObserver` agar menyuntikkan `HtmlProcessor` dan `ReadingTimeCalculator` serta otomatis mengisi `body_rendered`, `toc`, dan `reading_time_min` pada event `saving` setiap kali `body_html` berubah (termasuk mereset ke `null`/`[]`/`0` bila `body_html` dikosongkan ke `null`, dan melewati pipeline bila atribut lain yang diubah). Menambahkan `<ini name="memory_limit" value="512M"/>` di `phpunit.xml` agar suite test tidak terkena batas default 128M di container PHP. Menambahkan unit test `tests/Unit/Domain/Blog/ReadingTimeCalculatorTest.php` dan feature test `tests/Feature/Domain/Blog/ArticleContentPipelineTest.php`.
