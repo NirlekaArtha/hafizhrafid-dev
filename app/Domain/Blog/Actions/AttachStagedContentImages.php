@@ -5,13 +5,19 @@ declare(strict_types=1);
 namespace App\Domain\Blog\Actions;
 
 use App\Domain\Blog\Models\Article;
+use App\Domain\Blog\Observers\ArticleObserver;
 use App\Models\User;
 use DOMDocument;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 final class AttachStagedContentImages
 {
     private const string SAFE_UUID_FILENAME_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png|webp|gif)$/i';
+
+    public function __construct(
+        private readonly RecordArticleRevision $recordArticleRevision,
+    ) {}
 
     /**
      * Promote temporary editor images uploaded during article creation into the
@@ -30,6 +36,7 @@ final class AttachStagedContentImages
         $disk = Storage::disk('public');
 
         $replacements = [];
+        $stagedPathsToDelete = [];
 
         foreach ($this->extractImageSources($bodyHtml) as $src) {
             $filename = $this->extractStagedFilename($src, $prefixes);
@@ -49,7 +56,7 @@ final class AttachStagedContentImages
                 ->usingFileName($filename)
                 ->toMediaCollection('content_images', 'public');
 
-            $disk->delete($relativePath);
+            $stagedPathsToDelete[] = $relativePath;
 
             $replacements[$src] = $media->getUrl();
         }
@@ -63,7 +70,20 @@ final class AttachStagedContentImages
             array_values($replacements),
             $bodyHtml,
         );
-        $article->save();
+
+        DB::transaction(function () use ($article, $disk, $stagedPathsToDelete): void {
+            ArticleObserver::withoutRecordingRevisions(static function () use ($article): void {
+                $article->save();
+            });
+
+            $this->recordArticleRevision->syncLatest($article);
+
+            DB::afterCommit(static function () use ($disk, $stagedPathsToDelete): void {
+                foreach ($stagedPathsToDelete as $path) {
+                    $disk->delete($path);
+                }
+            });
+        });
 
         return $article;
     }
