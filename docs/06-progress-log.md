@@ -7,7 +7,7 @@ jadi file ini adalah ingatan bersama. Perbarui di akhir setiap tugas.
 
 | | |
 |---|---|
-| **Fase aktif** | Fase 1 (MVP): Sub-fase 1C berjalan (`F1-20` sanitasi HTML allow-list + test XSS selesai), berikutnya `F1-21` (`HtmlProcessor`: anchor heading, TOC, atribut gambar, `rel` link). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
+| **Fase aktif** | Fase 1 (MVP): Sub-fase 1C berjalan (`F1-21` `HtmlProcessor`: anchor heading, TOC, atribut gambar, `rel` link selesai), berikutnya `F1-22` (highlight code block sisi server + tombol salin). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
 | **Rilis terakhir** | (belum ada) |
 | **Terakhir diperbarui** | 2026-11-30 |
 
@@ -49,6 +49,13 @@ Format entri (terbaru di atas):
 - Perlu ditinjau manual:
 - Tindak lanjut:
 ```
+
+### 2026-11-30 · F1-21 · `HtmlProcessor`: anchor heading, daftar isi (TOC), atribut gambar, dan `rel` link
+- Yang berubah: Menambahkan DTO `App\Domain\Blog\Data\ProcessedHtml`, service `App\Domain\Blog\Services\LocalImageDimensionResolver` (resolusi dimensi piksel gambar lokal di disk `public` lewat `/storage/...` atau URL host internal dengan guard anti path-traversal via `realpath()` + `getimagesize()`, tanpa fetch HTTP ke URL eksternal), serta `App\Domain\Blog\Services\HtmlProcessor` berbasis parser HTML5 native PHP 8.5 (`\Dom\HTMLDocument`). `HtmlProcessor` menambahkan atribut `id` slug deterministik + deduplikasi (`-2`, `-3`, fallback `section`) pada `<h2>`–`<h4>` dan mengekstrak `toc` (`list<array{id, text, level}>`), menambahkan `loading="lazy"`, `decoding="async"`, fallback `alt=""`, serta `width`/`height` otomatis pada `<img>` lokal, dan menambahkan `rel="noopener noreferrer"` pada tautan eksternal `<a>` (menggabungkan token eksisting tanpa menimpa `nofollow`) serta `noopener` pada tautan `target="_blank"`. Menambahkan unit test `tests/Unit/Domain/Blog/HtmlProcessorTest.php` & `tests/Unit/Domain/Blog/LocalImageDimensionResolverTest.php`, serta feature test `tests/Feature/Domain/Blog/HtmlProcessorContainerTest.php` untuk resolusi DI container (`app.url` dan `Storage::disk('public')`).
+- Alasan / keputusan penting: Memilih `\Dom\HTMLDocument` (HTML5 parser native PHP 8.5) alih-alih `DOMDocument` lama agar elemen HTML5 CKEditor (`<figure>`, `<figcaption>`, `<oembed>`, `<pre><code>`) dan UTF-8 tetap utuh saat serialisasi ulang. Menempatkan `HtmlProcessor` di `App\Domain\Blog\Services\` agar kohesif bersama `ArticleHtmlSanitizer`, `ImageAltValidator`, dan `PhikiCodeHighlighter`. Penyimpanan otomatis ke `body_rendered` & `toc` belum dipasang di `ArticleObserver` pada tugas ini karena menjadi cakupan `F1-23` setelah `F1-22` menambahkan syntax highlighting code block.
+- Verifikasi: lint ✔ (`pint`, passed) · analyse ✔ (`phpstan`, 0 error) · test ✔ (275 passed / 2566 assertions via `DB_CONNECTION=sqlite DB_DATABASE=:memory:`) · build — (tidak ada perubahan aset JS/CSS Vite)
+- Perlu ditinjau manual: Jalankan ulang `docker compose exec -T app composer test` di container PostgreSQL sebelum merge. Catatan LCP untuk `F1-44` & `F1-54`: render gambar `cover` di Blade **tanpa** `loading="lazy"` (gunakan `fetchpriority="high"`), lalu uji Lighthouse Mobile pada artikel dengan dan tanpa `cover` untuk memastikan tidak muncul peringatan *"LCP image was lazily loaded"* jika gambar pertama di `body_rendered` masuk *above the fold*.
+- Tindak lanjut: `F1-22` (Highlight code block sisi server dengan `PhikiCodeHighlighter` di `HtmlProcessor` dan tombol salin).
 
 ### 2026-11-30 · F1-20 · Sanitasi HTML (allow-list) saat simpan dan test XSS
 - Yang berubah: Menambahkan `symfony/html-sanitizer` (`^8.0`) sebagai dependensi langsung di `composer.json`. Membuat `App\Domain\Blog\Services\ArticleHtmlSanitizer` dengan konfigurasi allow-list HTML5 ketat (`defaultAction(Drop)`, `maxInputLength` 500 KB, skema link `http`/`https`/`mailto` + relatif, skema media `http`/`https` + relatif tanpa `data:`, `blockElement('h1')`, serta `dropElement` eksplisit untuk tag berbahaya seperti `script`, `style`, `iframe`, `svg`, `math`, `object`, `embed`, `form`, `template`), disertai tiga attribute sanitizer khusus (`AllowedClassAttributeSanitizer` untuk `code[class=language-*]` & `figure[class]` CKEditor, `OembedUrlAttributeSanitizer` khusus `https://` YouTube/Vimeo, dan `SafeLinkAttributeSanitizer` untuk `a[target=_blank]` & token `rel` aman). Menghubungkan sanitasi otomatis saat simpan melalui `App\Domain\Blog\Observers\ArticleObserver` (`#[ObservedBy]` pada `Article`) ketika `body_html` berubah. Memperbarui `docs/02-technical-design.md` (§2 & §8.3) serta `.agents/rules/security-privacy.md`, dan menambahkan `tests/Unit/Domain/Blog/ArticleHtmlSanitizerTest.php` serta `tests/Feature/Domain/Blog/ArticleHtmlSanitizationTest.php` (plus penyesuaian assertion normalisasi HTML5 pada `ArticleContentImageUploadTest`).
@@ -199,5 +206,5 @@ Format entri (terbaru di atas):
 
 ## Berikutnya
 
-1. Lanjutkan sub-fase 1C dengan `F1-21` (`HtmlProcessor`: anchor heading, daftar isi/TOC, atribut gambar, `rel` link).
+1. Lanjutkan sub-fase 1C dengan `F1-22` (highlight code block sisi server + tombol salin).
 2. Pastikan aktivasi UI GitHub `P0-10` (Dependabot alerts, secret scanning, proteksi branch `main`) sudah dicek manual.
