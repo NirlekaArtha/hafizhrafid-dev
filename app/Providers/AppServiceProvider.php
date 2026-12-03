@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Domain\Blog\Contracts\CodeHighlighterInterface;
 use App\Domain\Blog\Services\ArticleHtmlSanitizer;
+use App\Domain\Blog\Services\PhikiCodeHighlighter;
 use App\Domain\Localization\Enums\Locale;
 use App\Domain\Localization\Services\LocaleResolver;
 use Carbon\CarbonImmutable;
@@ -22,6 +24,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(ArticleHtmlSanitizer::class);
+        $this->app->singleton(CodeHighlighterInterface::class, PhikiCodeHighlighter::class);
     }
 
     /**
