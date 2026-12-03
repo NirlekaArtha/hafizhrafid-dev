@@ -35,13 +35,19 @@ return [
         ],
     ],
 
+    'translation' => [
+        'driver' => env('TRANSLATION_DRIVER') ?: 'gemini',
+    ],
+
     'deepl' => [
         'key' => env('DEEPL_API_KEY'),
+        'timeout' => (int) (env('DEEPL_TIMEOUT') ?: 30),
     ],
 
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
-        'model' => env('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
+        'model' => env('GEMINI_MODEL') ?: 'gemini-3.5-flash-lite',
+        'timeout' => (int) (env('GEMINI_TIMEOUT') ?: 45),
     ],
 
 ];

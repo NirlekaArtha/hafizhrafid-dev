@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Domain\Localization\Data\TranslationResult;
+use App\Domain\Localization\Enums\Locale;
 use App\Domain\Localization\Services\DeepLTranslator;
 use App\Domain\Localization\Services\GeminiTranslator;
 use App\Domain\Localization\Services\PlaceholderProtector;
@@ -18,8 +20,14 @@ class SpikeTranslateCommand extends Command
 
     public function handle(PlaceholderProtector $protector): int
     {
-        $source = (string) $this->option('source');
-        $target = (string) $this->option('target');
+        $source = Locale::tryFromInput((string) $this->option('source'));
+        $target = Locale::tryFromInput((string) $this->option('target'));
+
+        if ($source === null || $target === null) {
+            $this->error('Source and target locales must be valid values (id or en).');
+
+            return self::INVALID;
+        }
 
         $sampleHtml = $this->sampleArticle();
         $protected = $protector->protect($sampleHtml);
@@ -37,10 +45,12 @@ class SpikeTranslateCommand extends Command
 
         if (in_array($provider, ['deepl', 'all'], true)) {
             $deeplKey = (string) config('services.deepl.key', '');
+            $deeplTimeout = (int) config('services.deepl.timeout', 30);
 
             $this->runProvider(
                 'DeepL',
-                fn (): string => (new DeepLTranslator($deeplKey))->translateHtml($protected['html'], $source, $target),
+                fn (): TranslationResult => (new DeepLTranslator($deeplKey, $deeplTimeout))
+                    ->translateHtml($protected['html'], $source, $target),
                 $protector,
                 $protected['placeholders']
             );
@@ -49,14 +59,14 @@ class SpikeTranslateCommand extends Command
         if (in_array($provider, ['gemini', 'all'], true)) {
             $geminiKey = (string) config('services.gemini.key', '');
             $geminiModel = (string) config('services.gemini.model', 'gemini-3.5-flash-lite');
+            $geminiTimeout = (int) config('services.gemini.timeout', 45);
 
-            $gemini = new GeminiTranslator($geminiKey, $geminiModel);
             $this->runProvider(
                 'Gemini ('.$geminiModel.')',
-                fn (): string => $gemini->translateHtml($protected['html'], $source, $target),
+                fn (): TranslationResult => (new GeminiTranslator($geminiKey, $geminiModel, $geminiTimeout))
+                    ->translateHtml($protected['html'], $source, $target),
                 $protector,
-                $protected['placeholders'],
-                fn () => $gemini->lastUsage
+                $protected['placeholders']
             );
         }
 
@@ -64,37 +74,32 @@ class SpikeTranslateCommand extends Command
     }
 
     /**
-     * @param  callable(): string  $callback
+     * @param  callable(): TranslationResult  $callback
      * @param  array<string, array{type: 'html'|'url', value: string}>  $placeholders
-     * @param  (callable(): ?array{prompt_tokens: int, candidate_tokens: int, total_tokens: int})|null  $usageCallback
      */
     private function runProvider(
         string $label,
         callable $callback,
         PlaceholderProtector $protector,
         array $placeholders,
-        ?callable $usageCallback = null,
     ): void {
         $this->info('--- '.$label.' ---');
         $start = microtime(true);
 
         try {
-            $rawTranslated = $callback();
+            $result = $callback();
             $elapsedMs = (int) round((microtime(true) - $start) * 1000);
-            $restored = $protector->restore($rawTranslated, $placeholders);
+            $restored = $protector->restore($result->content, $placeholders);
 
             $this->line("Status: OK | Latency: {$elapsedMs} ms | Placeholder check: PASS");
 
-            if ($usageCallback !== null) {
-                $usage = $usageCallback();
-                if ($usage !== null) {
-                    $this->line(sprintf(
-                        'Tokens: prompt=%d, output=%d, total=%d',
-                        $usage['prompt_tokens'],
-                        $usage['candidate_tokens'],
-                        $usage['total_tokens']
-                    ));
-                }
+            if ($result->usage !== null) {
+                $this->line(sprintf(
+                    'Tokens: prompt=%d, output=%d, total=%d',
+                    $result->usage->promptTokens,
+                    $result->usage->candidateTokens,
+                    $result->usage->totalTokens
+                ));
             }
 
             $this->newLine();

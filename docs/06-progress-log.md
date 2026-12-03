@@ -7,7 +7,7 @@ jadi file ini adalah ingatan bersama. Perbarui di akhir setiap tugas.
 
 | | |
 |---|---|
-| **Fase aktif** | Fase 1 (MVP): Sub-fase 1C selesai (`F1-24` revisi artikel otomatis maks. 20 selesai), berikutnya masuk Sub-fase 1D (`F1-30` `TranslatorInterface` & implementasi penyedia terjemahan). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
+| **Fase aktif** | Fase 1 (MVP): Sub-fase 1D berjalan (`F1-30` `TranslatorInterface` & penyedia terjemahan Gemini/DeepL selesai), berikutnya `F1-31` (perlindungan `<pre>`, `<code>`, URL dengan placeholder & unit test). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
 | **Rilis terakhir** | (belum ada) |
 | **Terakhir diperbarui** | 2026-12-03 |
 
@@ -49,6 +49,13 @@ Format entri (terbaru di atas):
 - Perlu ditinjau manual:
 - Tindak lanjut:
 ```
+
+### 2026-12-03 · F1-30 · `TranslatorInterface` dan implementasi penyedia terjemahan (Gemini & DeepL)
+- Yang berubah: Menambahkan DTO immutable `App\Domain\Localization\Data\TokenUsage` dan `App\Domain\Localization\Data\TranslationResult` serta pengecualian terstruktur `App\Domain\Localization\Exceptions\TranslationException` (lengkap dengan `context()` bebas rahasia/isi artikel). Memperbarui kontrak `App\Domain\Localization\Contracts\TranslatorInterface` agar memakai enum `Locale` dan menyediakan `translateHtml()` serta `translateText()` dengan kembalian `TranslationResult`. Memperbarui `GeminiTranslator` (stateless tanpa `$lastUsage`, pembersihan markdown code fence tak sengaja, `connectTimeout` + `timeout`, logging metrik token tanpa konten/API key) dan `DeepLTranslator` (endpoint `:fx` free vs pro, `tag_handling: html` khusus HTML, logging jumlah karakter tanpa konten/API key), termasuk bypass tanpa panggilan HTTP bila konten kosong atau locale asal sama dengan tujuan. Menambahkan konfigurasi `services.translation.driver` & timeout di `config/services.php`, variabel kosong di `.env.example`, binding `TranslatorInterface` di `AppServiceProvider`, serta menyelaraskan `SpikeTranslateCommand`. Mengganti `TranslatorsSpikeTest` dengan `GeminiTranslatorTest`, `DeepLTranslatorTest`, dan `TranslatorBindingTest`.
+- Alasan / keputusan penting: Mengembalikan `TranslationResult` (alih-alih `string` + properti mutable `$lastUsage` dari spike `P0-07`) membuat kedua implementasi translator stateless, aman untuk dipakai ulang lintas job, dan memungkinkan `TranslateArticleJob` (`F1-32`) mengakses metrik token/penyedia secara terstruktur. `TranslatorInterface` didaftarkan dengan `bind()` (bukan `singleton()`) agar perubahan konfigurasi driver langsung tercermin dan tidak menyimpan state. Retry HTTP sengaja tidak dipasang dengan `sleep` di dalam translator agar kebijakan retry/backoff dikendalikan terpusat di level queue job (`F1-32`).
+- Verifikasi: lint ✔ (`vendor/bin/pint --dirty --format agent`) · analyse ✔ (`composer analyse` / `phpstan`, 0 error) · test ✔ (329 passed / 2754 assertions via `DB_CONNECTION=sqlite DB_DATABASE=:memory: vendor/bin/pest` setelah `config:clear` & `view:clear`) · build — (tidak ada perubahan aset frontend)
+- Perlu ditinjau manual: Jalankan ulang `docker compose exec -T app composer test` di container PostgreSQL sebelum merge, dan opsional jalankan `php artisan spike:translate --provider=gemini` secara lokal bila ingin menguji ulang API key Gemini aktual.
+- Tindak lanjut: `F1-31` (Perlindungan `<pre>`, `<code>`, URL dengan placeholder dan unit test menyeluruh pada `PlaceholderProtector`).
 
 ### 2026-12-03 · F1-24 · Revisi artikel otomatis (batas 20 terakhir)
 - Yang berubah: Menambahkan Action `App\Domain\Blog\Actions\RecordArticleRevision` (`MAX_REVISIONS = 20`) untuk menyimpan snapshot `title` dan `body_html` hasil sanitasi (dengan fallback `''` bila `body_html` bernilai `null`), memangkas revisi tertua di luar 20 terbaru berdasarkan `created_at DESC, id DESC`, serta menyediakan `syncLatest()` untuk memperbarui revisi terbaru di tempat. Memperbarui `App\Domain\Blog\Observers\ArticleObserver` agar menyuntikkan `RecordArticleRevision`, mencatat revisi pada event `created` serta event `updated` khusus ketika `title` atau `body_html` berubah, dan menyediakan guard `ArticleObserver::withoutRecordingRevisions()`. Memperbarui `App\Domain\Blog\Actions\AttachStagedContentImages` agar saat menulis ulang URL gambar staging ke URL final `content_images`, penyimpanan ulang tidak menambah revisi ganda (tetap menjalankan pipeline `saving`), menyinkronkan revisi terbaru via `syncLatest()`, serta menghapus file staging di `DB::afterCommit()`. Menambahkan `tests/Feature/Domain/Blog/ArticleRevisionTest.php` dan memperbarui `tests/Feature/Domain/Blog/ArticleContentPipelineTest.php` serta `tests/Feature/Domain/PhaseOneSchemaAndModelsTest.php`.
@@ -227,5 +234,5 @@ Format entri (terbaru di atas):
 
 ## Berikutnya
 
-1. Lanjutkan sub-fase 1C dengan `F1-22` (highlight code block sisi server + tombol salin).
+1. Lanjutkan sub-fase 1D dengan `F1-31` (perlindungan `<pre>`, `<code>`, URL dengan placeholder beserta unit test).
 2. Pastikan aktivasi UI GitHub `P0-10` (Dependabot alerts, secret scanning, proteksi branch `main`) sudah dicek manual.
