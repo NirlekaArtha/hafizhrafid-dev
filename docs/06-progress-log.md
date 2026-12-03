@@ -7,9 +7,9 @@ jadi file ini adalah ingatan bersama. Perbarui di akhir setiap tugas.
 
 | | |
 |---|---|
-| **Fase aktif** | Fase 1 (MVP): Sub-fase 1C berjalan (`F1-21` `HtmlProcessor`: anchor heading, TOC, atribut gambar, `rel` link selesai), berikutnya `F1-22` (highlight code block sisi server + tombol salin). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
+| **Fase aktif** | Fase 1 (MVP): Sub-fase 1C berjalan (`F1-22` highlight code block + tombol salin selesai), berikutnya `F1-23` (waktu baca, simpan `body_rendered` + `toc`). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
 | **Rilis terakhir** | (belum ada) |
-| **Terakhir diperbarui** | 2026-11-30 |
+| **Terakhir diperbarui** | 2026-12-03 |
 
 ## Keputusan yang sudah ditetapkan
 
@@ -49,6 +49,13 @@ Format entri (terbaru di atas):
 - Perlu ditinjau manual:
 - Tindak lanjut:
 ```
+
+### 2026-12-03 · F1-22 · Highlight code block sisi server dan tombol salin
+- Yang berubah: `HtmlProcessor` kini menerima `CodeHighlighterInterface` (di-bind singleton ke `PhikiCodeHighlighter` di `AppServiceProvider`, default `PhikiCodeHighlighter`) dan menambah `processCodeBlocks()`: tiap `<pre><code class="language-x">` diganti `<div class="code-block" data-language="x">` berisi header (nama bahasa, termasuk `plaintext`) dan hasil highlight dual-theme `github-light`/`github-dark` dengan `tabindex="0"` pada `<pre>` untuk scroll keyboard; blok yang sudah dibungkus dilewati (idempoten). Tombol salin disisipkan oleh JS di `resources/js/app.js` (`navigator.clipboard`, guard keberadaan label, status "Tersalin" 2 detik via `aria-live`), labelnya dari `data-copy-label`/`data-copied-label` di `<html>` pada layout publik (kunci `common.actions.copy_code`/`copied` yang sudah ada). CSS `.code-block` di `resources/css/app.css` (latar `--surface`, radius 8 px, scroll horizontal, `.code-block__copy:focus-visible` dengan `outline-offset: -2px` agar tidak terpotong, dan `.dark .code-block__body .phiki, .dark .code-block__body .phiki span` memakai `color: var(--phiki-dark-color, var(--text)) !important` untuk menimpa inline style Phiki). Tes diperbarui di `HtmlProcessorTest`, `HtmlProcessorContainerTest`, dan `PublicLayoutTest`.
+- Alasan / keputusan penting: Tombol salin tidak disimpan di `body_rendered` agar HTML tersimpan bebas teks UI berlokalisasi dan tombol hanya muncul bila JS tersedia. Tema gelap mengikuti class `.dark` dari toggle tema dengan `!important` karena Phiki mengeluarkan warna tema terang sebagai inline `style`. `CodeHighlighterInterface` di-bind singleton agar cache grammar TextMate Phiki dipakai ulang lintas resolusi `HtmlProcessor`.
+- Verifikasi: lint ✔ (`pint`) · analyse ✔ (`phpstan`, 0 error) · test ✔ (284 passed / 2603 assertions via `DB_CONNECTION=sqlite DB_DATABASE=:memory: php -d memory_limit=512M artisan test`) · build ✔ (`npm run build`)
+- Perlu ditinjau manual: Tampilan dan tombol salin belum bisa diklik-through karena halaman artikel (`F1-44`) belum ada; cek di 360 px, tema terang/gelap, dan keyboard. Atribut `style` inline dari Phiki perlu diperhitungkan di CSP `style-src` pada `F1-57`.
+- Tindak lanjut: `F1-23` (`reading_time_min` dan penyimpanan `body_rendered` + `toc` di `ArticleObserver`).
 
 ### 2026-11-30 · F1-21 · `HtmlProcessor`: anchor heading, daftar isi (TOC), atribut gambar, dan `rel` link
 - Yang berubah: Menambahkan DTO `App\Domain\Blog\Data\ProcessedHtml`, service `App\Domain\Blog\Services\LocalImageDimensionResolver` (resolusi dimensi piksel gambar lokal di disk `public` lewat `/storage/...` atau URL host internal dengan guard anti path-traversal via `realpath()` + `getimagesize()`, tanpa fetch HTTP ke URL eksternal), serta `App\Domain\Blog\Services\HtmlProcessor` berbasis parser HTML5 native PHP 8.5 (`\Dom\HTMLDocument`). `HtmlProcessor` menambahkan atribut `id` slug deterministik + deduplikasi (`-2`, `-3`, fallback `section`) pada `<h2>`–`<h4>` dan mengekstrak `toc` (`list<array{id, text, level}>`), menambahkan `loading="lazy"`, `decoding="async"`, fallback `alt=""`, serta `width`/`height` otomatis pada `<img>` lokal, dan menambahkan `rel="noopener noreferrer"` pada tautan eksternal `<a>` (menggabungkan token eksisting tanpa menimpa `nofollow`) serta `noopener` pada tautan `target="_blank"`. Menambahkan unit test `tests/Unit/Domain/Blog/HtmlProcessorTest.php` & `tests/Unit/Domain/Blog/LocalImageDimensionResolverTest.php`, serta feature test `tests/Feature/Domain/Blog/HtmlProcessorContainerTest.php` untuk resolusi DI container (`app.url` dan `Storage::disk('public')`).
