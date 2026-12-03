@@ -159,3 +159,60 @@ select:focus[data-flux-control] {
 /* \[:where(&)\]:size-4 {
     @apply size-4;
 } */
+
+/* Highlighted code blocks produced by HtmlProcessor (F1-22). */
+.code-block {
+    margin-block: 1.5rem;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface);
+}
+
+.code-block__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 2.75rem;
+    padding-inline: 1rem 0.25rem;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+}
+
+.code-block__copy {
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+    border-radius: 0.375rem;
+    font: inherit;
+    color: var(--muted);
+}
+
+.code-block__copy:hover {
+    color: var(--text);
+}
+
+.code-block__copy:focus-visible {
+    outline-offset: -2px;
+}
+
+.code-block__body pre {
+    margin: 0;
+    overflow-x: auto;
+    padding: 1rem;
+    background: transparent !important;
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    line-height: 1.6;
+}
+
+.code-block__body pre code {
+    font-family: inherit;
+}
+
+.dark .code-block__body .phiki,
+.dark .code-block__body .phiki span {
+    color: var(--phiki-dark-color, var(--text)) !important;
+}

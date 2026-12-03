@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Blog\Services;
 
+use App\Domain\Blog\Contracts\CodeHighlighterInterface;
 use App\Domain\Blog\Data\ProcessedHtml;
 use Dom\Element;
 use Dom\HTMLDocument;
@@ -13,10 +14,15 @@ final class HtmlProcessor
 {
     private readonly LocalImageDimensionResolver $imageDimensionResolver;
 
+    private readonly CodeHighlighterInterface $codeHighlighter;
+
     public function __construct(
         ?LocalImageDimensionResolver $imageDimensionResolver = null,
         private readonly ?string $internalHost = null,
+        ?CodeHighlighterInterface $codeHighlighter = null,
     ) {
+        $this->codeHighlighter = $codeHighlighter ?? new PhikiCodeHighlighter;
+
         $this->imageDimensionResolver = $imageDimensionResolver ?? new LocalImageDimensionResolver(
             internalHost: $internalHost,
         );
@@ -40,6 +46,7 @@ final class HtmlProcessor
         }
 
         $toc = $this->processHeadings($body);
+        $this->processCodeBlocks($document, $body);
         $this->processImages($body);
         $this->processLinks($body);
 
@@ -80,6 +87,66 @@ final class HtmlProcessor
         }
 
         return $toc;
+    }
+
+    /**
+     * Replace each CKEditor code block with a highlighted, wrapped block. The copy button is
+     * added client-side so the stored HTML carries no locale-bound UI text.
+     */
+    private function processCodeBlocks(HTMLDocument $document, Element $body): void
+    {
+        foreach ($body->querySelectorAll('pre') as $pre) {
+            // Already processed (re-saving rendered HTML must not nest wrappers).
+            if ($pre->closest('.code-block') !== null) {
+                continue;
+            }
+
+            $code = $pre->querySelector('code');
+            $language = $code !== null ? $this->languageFromClass((string) $code->getAttribute('class')) : null;
+
+            $highlighted = $this->codeHighlighter->highlight(
+                rtrim($pre->textContent, "\r\n"),
+                $language,
+            );
+
+            $wrapper = $document->createElement('div');
+            $wrapper->setAttribute('class', 'code-block');
+
+            if ($language !== null) {
+                $wrapper->setAttribute('data-language', $language);
+            }
+
+            $header = $document->createElement('div');
+            $header->setAttribute('class', 'code-block__header');
+
+            $label = $document->createElement('span');
+            $label->setAttribute('class', 'code-block__language');
+            $label->textContent = $language ?? '';
+            $header->appendChild($label);
+
+            $content = $document->createElement('div');
+            $content->setAttribute('class', 'code-block__body');
+            $content->innerHTML = $highlighted;
+
+            $highlightedPre = $content->querySelector('pre');
+
+            if ($highlightedPre !== null) {
+                $highlightedPre->setAttribute('tabindex', '0');
+            }
+
+            $wrapper->appendChild($header);
+            $wrapper->appendChild($content);
+            $pre->replaceWith($wrapper);
+        }
+    }
+
+    private function languageFromClass(string $class): ?string
+    {
+        if (preg_match('/(?:^|\s)language-([a-z0-9_-]+)(?:\s|$)/i', $class, $matches) !== 1) {
+            return null;
+        }
+
+        return strtolower($matches[1]);
     }
 
     /**

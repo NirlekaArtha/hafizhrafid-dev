@@ -86,3 +86,10 @@ test('every translation file has the same keys and non-empty values in both lang
         }
     }
 });
+
+test('the layout exposes localized copy-button labels for code blocks', function (string $locale) {
+    $this->get(route('public.home', ['locale' => $locale]))
+        ->assertOk()
+        ->assertSee('data-copy-label="'.__('common.actions.copy_code', [], $locale).'"', false)
+        ->assertSee('data-copied-label="'.__('common.actions.copied', [], $locale).'"', false);
+})->with(['id', 'en']);

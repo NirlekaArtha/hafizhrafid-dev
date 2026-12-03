@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Domain\Blog\Contracts\CodeHighlighterInterface;
 use App\Domain\Blog\Services\HtmlProcessor;
+use App\Domain\Blog\Services\PhikiCodeHighlighter;
 use Illuminate\Support\Facades\Storage;
 
 test('resolves HtmlProcessor from the Laravel container using app.url and public storage disk', function (): void {
@@ -28,13 +30,21 @@ test('resolves HtmlProcessor from the Laravel container using app.url and public
         '<img src="https://hafizhrafid.dev/storage/1/diagram.png" alt="Diagram host internal">',
         '<p><a href="https://hafizhrafid.dev/id/blog">Internal</a></p>',
         '<p><a href="https://laravel.com/docs">Eksternal</a></p>',
+        '<pre><code class="language-python">print("hello")</code></pre>',
     ]);
 
     $result = $processor->process($html);
+
+    expect(app(CodeHighlighterInterface::class))
+        ->toBeInstanceOf(PhikiCodeHighlighter::class)
+        ->toBe(app(CodeHighlighterInterface::class));
 
     expect($result->html)
         ->toContain('src="/storage/1/diagram.png" alt="Diagram lokal" loading="lazy" decoding="async" width="2" height="3"')
         ->toContain('src="https://hafizhrafid.dev/storage/1/diagram.png" alt="Diagram host internal" loading="lazy" decoding="async" width="2" height="3"')
         ->toContain('<a href="https://hafizhrafid.dev/id/blog">Internal</a>')
-        ->toContain('<a href="https://laravel.com/docs" rel="noopener noreferrer">Eksternal</a>');
+        ->toContain('<a href="https://laravel.com/docs" rel="noopener noreferrer">Eksternal</a>')
+        ->toContain('<div class="code-block" data-language="python">')
+        ->toContain('code-block__language">python</span>')
+        ->toContain('tabindex="0"');
 });
