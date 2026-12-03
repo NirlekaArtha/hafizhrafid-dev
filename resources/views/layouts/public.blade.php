@@ -12,7 +12,7 @@
     'hreflangUrls' => null,
 ])
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="system">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" data-theme="system" data-copy-label="{{ __('common.actions.copy_code') }}" data-copied-label="{{ __('common.actions.copied') }}">
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
