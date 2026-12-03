@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
+use App\Domain\Localization\Data\ProtectedHtml;
 use App\Domain\Localization\Data\TranslationResult;
 use App\Domain\Localization\Enums\Locale;
 use App\Domain\Localization\Services\DeepLTranslator;
@@ -36,8 +37,8 @@ class SpikeTranslateCommand extends Command
         $this->line(sprintf(
             'Original chars: %d | Protected chars: %d | Placeholders: %d',
             mb_strlen($sampleHtml),
-            mb_strlen($protected['html']),
-            count($protected['placeholders'])
+            mb_strlen($protected->html),
+            $protected->count()
         ));
         $this->newLine();
 
@@ -50,9 +51,9 @@ class SpikeTranslateCommand extends Command
             $this->runProvider(
                 'DeepL',
                 fn (): TranslationResult => (new DeepLTranslator($deeplKey, $deeplTimeout))
-                    ->translateHtml($protected['html'], $source, $target),
+                    ->translateHtml($protected->html, $source, $target),
                 $protector,
-                $protected['placeholders']
+                $protected
             );
         }
 
@@ -64,9 +65,9 @@ class SpikeTranslateCommand extends Command
             $this->runProvider(
                 'Gemini ('.$geminiModel.')',
                 fn (): TranslationResult => (new GeminiTranslator($geminiKey, $geminiModel, $geminiTimeout))
-                    ->translateHtml($protected['html'], $source, $target),
+                    ->translateHtml($protected->html, $source, $target),
                 $protector,
-                $protected['placeholders']
+                $protected
             );
         }
 
@@ -75,13 +76,12 @@ class SpikeTranslateCommand extends Command
 
     /**
      * @param  callable(): TranslationResult  $callback
-     * @param  array<string, array{type: 'html'|'url', value: string}>  $placeholders
      */
     private function runProvider(
         string $label,
         callable $callback,
         PlaceholderProtector $protector,
-        array $placeholders,
+        ProtectedHtml $protected,
     ): void {
         $this->info('--- '.$label.' ---');
         $start = microtime(true);
@@ -89,7 +89,7 @@ class SpikeTranslateCommand extends Command
         try {
             $result = $callback();
             $elapsedMs = (int) round((microtime(true) - $start) * 1000);
-            $restored = $protector->restore($result->content, $placeholders);
+            $restored = $protector->restore($result->content, $protected);
 
             $this->line("Status: OK | Latency: {$elapsedMs} ms | Placeholder check: PASS");
 

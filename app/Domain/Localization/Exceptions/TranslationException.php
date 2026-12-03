@@ -14,6 +14,7 @@ class TranslationException extends RuntimeException
         public readonly ?string $provider = null,
         public readonly ?int $statusCode = null,
         ?Throwable $previous = null,
+        public readonly ?string $missingPlaceholders = null,
     ) {
         parent::__construct($message, 0, $previous);
     }
@@ -65,6 +66,19 @@ class TranslationException extends RuntimeException
     }
 
     /**
+     * @param  non-empty-list<string>  $missingTokens
+     */
+    public static function corruptedPlaceholders(array $missingTokens): self
+    {
+        $joined = implode(', ', $missingTokens);
+
+        return new self(
+            message: 'Missing or corrupted translation placeholders: '.$joined,
+            missingPlaceholders: $joined,
+        );
+    }
+
+    /**
      * Structured context for Laravel's exception reporter without secrets or article payloads.
      *
      * @return array<string, int|string|null>
@@ -74,6 +88,7 @@ class TranslationException extends RuntimeException
         return array_filter([
             'provider' => $this->provider,
             'status_code' => $this->statusCode,
+            'missing_placeholders' => $this->missingPlaceholders,
         ], static fn (int|string|null $value): bool => $value !== null);
     }
 }
