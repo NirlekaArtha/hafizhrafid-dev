@@ -148,7 +148,8 @@ test('filament create and edit article persist body_rendered, toc, reading_time_
         ->and($article->toc)->toBe([
             ['id' => 'arsitektur', 'text' => 'Arsitektur', 'level' => 2],
         ])
-        ->and($article->reading_time_min)->toBe(1);
+        ->and($article->reading_time_min)->toBe(1)
+        ->and($article->revisions()->count())->toBe(1);
 
     Livewire::test(EditArticle::class, ['record' => $article->getRouteKey()])
         ->fillForm([
@@ -163,5 +164,6 @@ test('filament create and edit article persist body_rendered, toc, reading_time_
         ->and($updated?->toc)->toBe([
             ['id' => 'diperbarui', 'text' => 'Diperbarui', 'level' => 2],
         ])
-        ->and($updated?->reading_time_min)->toBe(2);
+        ->and($updated?->reading_time_min)->toBe(2)
+        ->and($updated?->revisions()->count())->toBe(2);
 });

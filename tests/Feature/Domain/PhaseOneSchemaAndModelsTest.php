@@ -138,11 +138,11 @@ test('article revisions omit updated_at and cascade delete with their article', 
 
     expect(ArticleRevision::UPDATED_AT)->toBeNull()
         ->and($revision->article->is($article))->toBeTrue()
-        ->and($article->revisions)->toHaveCount(1);
+        ->and($article->revisions)->toHaveCount(2);
 
     $article->delete();
 
-    expect(ArticleRevision::query()->whereKey($revision->id)->exists())->toBeFalse();
+    expect(ArticleRevision::query()->where('article_id', $article->id)->exists())->toBeFalse();
 });
 
 test('categories and projects support translations, pivots, and scopes', function (): void {
