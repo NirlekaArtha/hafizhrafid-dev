@@ -5,7 +5,11 @@ namespace App\Providers;
 use App\Domain\Blog\Contracts\CodeHighlighterInterface;
 use App\Domain\Blog\Services\ArticleHtmlSanitizer;
 use App\Domain\Blog\Services\PhikiCodeHighlighter;
+use App\Domain\Localization\Contracts\TranslatorInterface;
 use App\Domain\Localization\Enums\Locale;
+use App\Domain\Localization\Exceptions\TranslationException;
+use App\Domain\Localization\Services\DeepLTranslator;
+use App\Domain\Localization\Services\GeminiTranslator;
 use App\Domain\Localization\Services\LocaleResolver;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -25,6 +29,30 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(ArticleHtmlSanitizer::class);
         $this->app->singleton(CodeHighlighterInterface::class, PhikiCodeHighlighter::class);
+        $this->app->bind(TranslatorInterface::class, function (): TranslatorInterface {
+            $driver = strtolower(trim((string) config('services.translation.driver', GeminiTranslator::PROVIDER)));
+
+            if ($driver === '') {
+                $driver = GeminiTranslator::PROVIDER;
+            }
+
+            $geminiModel = trim((string) config('services.gemini.model', GeminiTranslator::DEFAULT_MODEL));
+            $geminiTimeout = (int) config('services.gemini.timeout', GeminiTranslator::DEFAULT_TIMEOUT);
+            $deeplTimeout = (int) config('services.deepl.timeout', DeepLTranslator::DEFAULT_TIMEOUT);
+
+            return match ($driver) {
+                GeminiTranslator::PROVIDER => new GeminiTranslator(
+                    apiKey: (string) config('services.gemini.key', ''),
+                    model: $geminiModel !== '' ? $geminiModel : GeminiTranslator::DEFAULT_MODEL,
+                    timeout: $geminiTimeout > 0 ? $geminiTimeout : GeminiTranslator::DEFAULT_TIMEOUT,
+                ),
+                DeepLTranslator::PROVIDER => new DeepLTranslator(
+                    apiKey: (string) config('services.deepl.key', ''),
+                    timeout: $deeplTimeout > 0 ? $deeplTimeout : DeepLTranslator::DEFAULT_TIMEOUT,
+                ),
+                default => throw TranslationException::unsupportedProvider($driver),
+            };
+        });
     }
 
     /**
