@@ -7,7 +7,7 @@ jadi file ini adalah ingatan bersama. Perbarui di akhir setiap tugas.
 
 | | |
 |---|---|
-| **Fase aktif** | Fase 1 (MVP): Sub-fase 1C berjalan (`F1-22` highlight code block + tombol salin selesai), berikutnya `F1-23` (waktu baca, simpan `body_rendered` + `toc`). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
+| **Fase aktif** | Fase 1 (MVP): Sub-fase 1C berjalan (`F1-23` estimasi waktu baca & penyimpanan `body_rendered` + `toc` selesai), berikutnya `F1-24` (revisi artikel otomatis, maks. 20). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
 | **Rilis terakhir** | (belum ada) |
 | **Terakhir diperbarui** | 2026-12-03 |
 
@@ -49,6 +49,13 @@ Format entri (terbaru di atas):
 - Perlu ditinjau manual:
 - Tindak lanjut:
 ```
+
+### 2026-12-03 · F1-23 · Estimasi waktu baca (`reading_time_min`) dan penyimpanan `body_rendered` + `toc`
+- Yang berubah: Menambahkan service `App\Domain\Blog\Services\ReadingTimeCalculator` (estimasi waktu baca pada 200 kata/menit dengan pembulatan ke atas, penghapusan blok `<script>`/`<style>`, pemisahan batas tag HTML, decode entitas HTML5, perhitungan kata Unicode ID/EN beserta kata ber-tanda hubung/apostrof, dan hasil `0` untuk konten kosong). Memperbarui `App\Domain\Blog\Observers\ArticleObserver` agar menyuntikkan `HtmlProcessor` dan `ReadingTimeCalculator` serta otomatis mengisi `body_rendered`, `toc`, dan `reading_time_min` pada event `saving` setiap kali `body_html` berubah (termasuk mereset ke `null`/`[]`/`0` bila `body_html` dikosongkan ke `null`, dan melewati pipeline bila atribut lain yang diubah). Menambahkan `<ini name="memory_limit" value="512M"/>` di `phpunit.xml` agar suite test tidak terkena batas default 128M di container PHP. Menambahkan unit test `tests/Unit/Domain/Blog/ReadingTimeCalculatorTest.php` dan feature test `tests/Feature/Domain/Blog/ArticleContentPipelineTest.php`.
+- Alasan / keputusan penting: Memisahkan `ReadingTimeCalculator` dari `HtmlProcessor` menjaga tanggung jawab tunggal (transformasi DOM vs kalkulasi statistik baca) dan tidak mengubah kontrak DTO `ProcessedHtml`. Mereset `body_rendered`/`toc`/`reading_time_min` saat `body_html` diubah ke `null` mencegah data terproses usang tertinggal di database. Menyetel `memory_limit=512M` di `phpunit.xml` hanya berlaku saat menjalankan test tanpa mengubah batas memori PHP-FPM produksi.
+- Verifikasi: lint ✔ (`pint --dirty --format agent`) · analyse ✔ (`composer analyse` / `phpstan`, 0 error) · test ✔ (305 passed / 2658 assertions via `DB_CONNECTION=sqlite DB_DATABASE=:memory: vendor/bin/pest` tanpa override `-d memory_limit`) · build — (tidak ada perubahan aset frontend)
+- Perlu ditinjau manual: Jalankan ulang `docker compose exec -T app composer test` di container PostgreSQL sebelum merge.
+- Tindak lanjut: `F1-24` (revisi artikel otomatis, batas 20 terakhir; sekaligus tinjau penghindaran revisi ganda saat `AttachStagedContentImages` menyimpan ulang artikel baru).
 
 ### 2026-12-03 · F1-22 · Highlight code block sisi server dan tombol salin
 - Yang berubah: `HtmlProcessor` kini menerima `CodeHighlighterInterface` (di-bind singleton ke `PhikiCodeHighlighter` di `AppServiceProvider`, default `PhikiCodeHighlighter`) dan menambah `processCodeBlocks()`: tiap `<pre><code class="language-x">` diganti `<div class="code-block" data-language="x">` berisi header (nama bahasa, termasuk `plaintext`) dan hasil highlight dual-theme `github-light`/`github-dark` dengan `tabindex="0"` pada `<pre>` untuk scroll keyboard; blok yang sudah dibungkus dilewati (idempoten). Tombol salin disisipkan oleh JS di `resources/js/app.js` (`navigator.clipboard`, guard keberadaan label, status "Tersalin" 2 detik via `aria-live`), labelnya dari `data-copy-label`/`data-copied-label` di `<html>` pada layout publik (kunci `common.actions.copy_code`/`copied` yang sudah ada). CSS `.code-block` di `resources/css/app.css` (latar `--surface`, radius 8 px, scroll horizontal, `.code-block__copy:focus-visible` dengan `outline-offset: -2px` agar tidak terpotong, dan `.dark .code-block__body .phiki, .dark .code-block__body .phiki span` memakai `color: var(--phiki-dark-color, var(--text)) !important` untuk menimpa inline style Phiki). Tes diperbarui di `HtmlProcessorTest`, `HtmlProcessorContainerTest`, dan `PublicLayoutTest`.
