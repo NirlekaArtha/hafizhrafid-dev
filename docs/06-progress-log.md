@@ -7,7 +7,7 @@ jadi file ini adalah ingatan bersama. Perbarui di akhir setiap tugas.
 
 | | |
 |---|---|
-| **Fase aktif** | Fase 1 (MVP): Sub-fase 1D berjalan (`F1-30` `TranslatorInterface` & penyedia terjemahan Gemini/DeepL selesai), berikutnya `F1-31` (perlindungan `<pre>`, `<code>`, URL dengan placeholder & unit test). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
+| **Fase aktif** | Fase 1 (MVP): Sub-fase 1D berjalan (`F1-31` perlindungan `<pre>`, `<code>`, URL dengan placeholder selesai), berikutnya `F1-32` (`TranslateArticleJob` dan tombol "Buat terjemahan" di Filament). Aktivasi UI GitHub `P0-10` masih perlu dicek manual |
 | **Rilis terakhir** | (belum ada) |
 | **Terakhir diperbarui** | 2026-12-03 |
 
@@ -49,6 +49,13 @@ Format entri (terbaru di atas):
 - Perlu ditinjau manual:
 - Tindak lanjut:
 ```
+
+### 2026-12-03 · F1-31 · Perlindungan `<pre>`, `<code>`, URL dengan placeholder dan unit test
+- Yang berubah: Menambahkan DTO immutable `App\Domain\Localization\Data\ProtectedHtml` (`html`, `placeholders`, `count()`, `isEmpty()`) dan factory method `TranslationException::corruptedPlaceholders()` (lengkap dengan `context()['missing_placeholders']`). Merefaktor `App\Domain\Localization\Services\PlaceholderProtector` ke parser HTML5 native PHP 8.5 (`\Dom\HTMLDocument`) untuk melindungi blok `<pre>` (termasuk `<pre><code>` bersarang), `<code>` inline (melewati `<code>` bersarang), atribut URL (`href`, `src`, dan `oembed[url]`, melewati atribut kosong), serta bare URL (`http://`, `https://`, `mailto:`) di text node (dengan pemisahan tanda baca penutup & tanda kurung seimbang). Menambahkan penghindaran tabrakan ID bila konten asli sudah memuat literal `[[X0]]`, pemulihan satu kali jalan (*single-pass* `preg_replace_callback`) agar kebal *chain replacement* dan karakter `\`/`$` tanpa escape manual, serta toleransi spasi/huruf kecil (`[[ x0 ]]`) dan percent-encoded bracket (`%5B%5BX0%5D%5D`). Memperbarui `SpikeTranslateCommand` agar memakai `ProtectedHtml` dan memperluas `tests/Unit/Domain/Localization/PlaceholderProtectorTest.php` menjadi 11 kasus uji.
+- Alasan / keputusan penting: Beralih dari `DOMDocument` lama ke `\Dom\HTMLDocument` agar elemen HTML5 CKEditor (`<figure>`, `<figcaption>`, `<oembed>`) dan karakter UTF-8/emoji tidak rusak saat serialisasi ulang, selaras dengan `HtmlProcessor` (`F1-21`). Pemakaian `ProtectedHtml` dan `TranslationException::corruptedPlaceholders()` menyatukan kontrak domain terjemahan sehingga `TranslateArticleJob` (`F1-32`) cukup menangani satu hirarki pengecualian terstruktur.
+- Verifikasi: lint ✔ (`vendor/bin/pint --dirty --format agent`) · analyse ✔ (`composer analyse` / `phpstan`, 0 error) · test ✔ (338 passed / 2797 assertions via `DB_CONNECTION=sqlite DB_DATABASE=:memory: vendor/bin/pest` setelah `config:clear` & `view:clear`) · build — (tidak ada perubahan aset frontend)
+- Perlu ditinjau manual: Jalankan ulang `docker compose exec -T app composer test` di container PostgreSQL sebelum merge.
+- Tindak lanjut: `F1-32` (`TranslateArticleJob` dan tombol "Buat terjemahan" di Filament, hasil berupa draf).
 
 ### 2026-12-03 · F1-30 · `TranslatorInterface` dan implementasi penyedia terjemahan (Gemini & DeepL)
 - Yang berubah: Menambahkan DTO immutable `App\Domain\Localization\Data\TokenUsage` dan `App\Domain\Localization\Data\TranslationResult` serta pengecualian terstruktur `App\Domain\Localization\Exceptions\TranslationException` (lengkap dengan `context()` bebas rahasia/isi artikel). Memperbarui kontrak `App\Domain\Localization\Contracts\TranslatorInterface` agar memakai enum `Locale` dan menyediakan `translateHtml()` serta `translateText()` dengan kembalian `TranslationResult`. Memperbarui `GeminiTranslator` (stateless tanpa `$lastUsage`, pembersihan markdown code fence tak sengaja, `connectTimeout` + `timeout`, logging metrik token tanpa konten/API key) dan `DeepLTranslator` (endpoint `:fx` free vs pro, `tag_handling: html` khusus HTML, logging jumlah karakter tanpa konten/API key), termasuk bypass tanpa panggilan HTTP bila konten kosong atau locale asal sama dengan tujuan. Menambahkan konfigurasi `services.translation.driver` & timeout di `config/services.php`, variabel kosong di `.env.example`, binding `TranslatorInterface` di `AppServiceProvider`, serta menyelaraskan `SpikeTranslateCommand`. Mengganti `TranslatorsSpikeTest` dengan `GeminiTranslatorTest`, `DeepLTranslatorTest`, dan `TranslatorBindingTest`.
