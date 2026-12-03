@@ -50,7 +50,7 @@ final readonly class PlaceholderProtector
             $id = $this->nextId($counter, $reservedIds);
             $placeholders[$id] = [
                 'type' => 'html',
-                'value' => $node->outerHTML,
+                'value' => $document->saveHtml($node),
             ];
 
             $node->parentNode?->replaceChild($document->createTextNode("[[{$id}]]"), $node);
@@ -65,7 +65,7 @@ final readonly class PlaceholderProtector
             $id = $this->nextId($counter, $reservedIds);
             $placeholders[$id] = [
                 'type' => 'html',
-                'value' => $node->outerHTML,
+                'value' => $document->saveHtml($node),
             ];
 
             $node->parentNode?->replaceChild($document->createTextNode("[[{$id}]]"), $node);
